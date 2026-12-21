@@ -4,15 +4,14 @@ Open a terminal beside `community.py`. Use Python 3.10 or later. No pip packages
 
 ## First use
 
-Run `python community.py setup`. It checks for an existing profile, then searches common Windows Program Files and macOS application locations for Ampero Editor. If it finds one installation, it verifies the MP-50 algorithm and saves a local profile in `resources/ampero-mini/`. The preset template is already included.
+Run `python community.py setup`. It checks for a verified `device-profile.json` locally, then in the package if available. The Public Edition includes a template but no profile. Without a verified profile, setup searches common Windows Program Files and macOS application locations for Ampero Editor 1.6.0 and creates the profile in `resources/ampero-mini/`.
 
 ## Manual setup
 
-If discovery finds no installation or several, choose **one** command below. Replace PATH with your actual folder. Use the original `algorithm_50.xml` from Editor 1.6.0, or a verified native profile you already have.
+If discovery finds no installation or several, choose **one** command below. Replace the quoted example with the full path to your Editor installation folder or verified JSON file.
 
 ```sh
 python community.py setup --editor-dir "PATH/Ampero Editor"
-python community.py setup --algorithm "PATH/Resource/Ampero/File/algorithm_50.xml"
 python community.py setup --profile "PATH/device-profile.json"
 ```
 
@@ -24,7 +23,7 @@ python community.py generate --spec examples/clean.json --output generated/clean
 python community.py validate generated/clean.prst
 ```
 
-You can now generate offline without the Editor or XML files. Import the result with Ampero Editor as described in the [README](README.md). For crunch or high gain, replace both occurrences of `clean` with `crunch` or `high-gain`.
+You can now generate offline without the Editor. Import the result with Ampero Editor as described in the [README](README.md). For crunch or high gain, replace both occurrences of `clean` with `crunch` or `high-gain`.
 
 ## Optional controls
 

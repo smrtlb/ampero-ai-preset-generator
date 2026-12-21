@@ -1,6 +1,6 @@
 # Devices and limitations
 
-The implementation targets Hotone Ampero Mini MP-50 with native profile revision 1 built from the verified Editor 1.6.0 algorithm resource. Runtime loads JSON directly. Other devices, firmware combinations and resource versions are unverified.
+The implementation targets Hotone Ampero Mini MP-50 with native profile revision 1 built from a compatible Ampero Editor 1.6.0 installation. Runtime loads JSON directly. Other devices, firmware combinations and resource versions are unverified.
 
 Tone Spec v3 generation uses a 510-byte single-record layout and nine slots. The 317-model catalog does not establish hardware testing of every control. Capabilities report the implemented subset. Unsupported explicit controls are rejected. Review warnings for unresolved controls.
 

@@ -26,13 +26,10 @@ unresolved Flg Sync, Pure Eko Sync-dependent Time, enums, switch types and the F
 flag used for inferred ranges. Unsupported controls stay unsupported. Encoding and
 Tone Specification v3 are unchanged.
 
-The native schema is generation-oriented. It excludes XML element trees, layout
-coordinates, images, vendor descriptive prose and copyright text. Provenance records
-the verified algorithm SHA-256, Editor version and original resource identifier.
-The old provenance manifest is retained separately for legacy compatibility.
-Description XML is not required for profile creation or runtime generation.
-Source anomalies retain the known duplicate Step values and the parser's
-keep-first ambiguity policy, without the original XML tag or image reference.
+The native profile retains technical control definitions and source provenance,
+including the verified source digest and Editor version. It omits artwork and
+descriptive text. The duplicate Step annotation retains its original values
+and the parser's keep-first ambiguity policy.
 
 Canonical output is UTF-8, sorted object keys, two-space indentation and one final
 LF. Array ordering is significant. Integrity is SHA-256 of canonical model data.
@@ -46,7 +43,7 @@ New community-maintained data revisions require explicit adapter review and an
 updated technical identity plus tests. The format has room for further devices,
 but currently unrecognized versions, fields and devices fail closed.
 
-Public Edition setup saves the profile under resources/ampero-mini and uses the
-included template. Developers can also run `python community.py build-profile --algorithm PATH`.
-Only the verified algorithm_50.xml is needed. No XML is read during generation.
-Keep locally derived profiles out of Git.
+Run `python community.py setup` to configure the included template and save
+`resources/ampero-mini/device-profile.json`. First use requires a compatible
+Ampero Editor installation or an existing verified JSON profile. Generation
+then works offline. Keep derived profiles out of Git.

@@ -1,10 +1,8 @@
 # Community hardware testing
 
 Optional software verification includes native Python 3.10, Linux and macOS runs,
-real Editor discovery paths, and comparisons of
-native profile output against locally owned XML across additional tone plans.
-Record native profile revision and technical hash. XML-free runtime is established
-by software tests and does not establish hardware or listening compatibility.
+real Editor discovery paths and repeat generation with a saved JSON profile.
+Record the profile revision and technical hash. Check device import and sound separately.
 
 Back up existing presets, use a spare slot and start at a conservative playback level.
 

@@ -4,9 +4,9 @@ Make a preset for your **Hotone Ampero Mini (MP-50)** from a guitar sound you de
 
 ## Play your first preset
 
-See [what’s in v1.0.0-beta.1](CHANGELOG.md). The public download includes the preset template. Setup creates the device profile locally.
+See [what’s in v1.0.0-beta.2](CHANGELOG.md). The public download includes the preset template and leaves out `device-profile.json`. Setup creates it locally or uses a verified copy you already have.
 
-For the Public Edition, install Python 3.10+ and Ampero Editor 1.6.0. Extract the ZIP or clone the repository. Open a terminal in the folder containing `community.py`. Use `python3` if that’s your Python command.
+Install Python 3.10+. For first use, you also need Ampero Editor 1.6.0 or a verified `device-profile.json`. Extract the ZIP or clone the repository. Open a terminal in the folder containing `community.py`. Use `python3` if that’s your Python command.
 
 ```sh
 python community.py setup
@@ -15,7 +15,7 @@ python community.py generate --spec examples/clean.json --output generated/clean
 python community.py validate generated/clean.prst
 ```
 
-Setup looks for the Editor and builds your device profile once. If discovery fails, [select the file manually](QUICK_START.md#manual-setup). Generation then runs offline without extra packages, a hosted service or an OpenAI API key.
+If automatic setup fails, [choose your Editor folder or JSON profile](QUICK_START.md#manual-setup). Generation then runs offline without extra packages, a hosted service or an OpenAI API key.
 
 Back up your presets. Connect the Mini, open Ampero Editor and import **generated/clean.prst** into a spare slot. Check the destination before saving and start at low volume. For more drive, try the `crunch` or `high-gain` example.
 

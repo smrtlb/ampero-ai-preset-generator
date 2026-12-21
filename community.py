@@ -12,6 +12,9 @@ import sys
 ROOT = Path(__file__).resolve().parent
 RESOURCE_DIR = ROOT / "resources" / "ampero-mini"
 BUNDLE = ROOT / "profiles" / "ampero-mini"
+PROFILE = "device-profile.json"
+SETUP_HINT = ("Run python community.py setup or select your Ampero Editor installation "
+              "folder with setup --editor-dir PATH or a verified device-profile.json with setup --profile PATH.")
 
 
 def resource(name: str) -> Path:
@@ -47,9 +50,48 @@ def discover_editor() -> list[Path]:
             bases.append(Path(os.environ[key]) / "Hotone" / "Ampero Editor")
             bases.append(Path(os.environ[key]) / "Ampero Editor")
     bases.append(Path("/Applications/Ampero Editor.app/Contents/Resources"))
-    return [base / "Resource/Ampero/File" for base in bases
-            if (base / "Resource/Ampero/File/algorithm_50.xml").is_file()
-            ]
+    return list(dict.fromkeys(base for base in bases if editor_resource(base).is_file()))
+
+
+def editor_resource(directory: Path) -> Path:
+    for subdir in ("Resource/Ampero/File", "Contents/Resources/Resource/Ampero/File", "."):
+        candidate = directory / subdir / "algorithm_50.xml"
+        if candidate.is_file():
+            return candidate
+    return directory / "Resource/Ampero/File/algorithm_50.xml"
+
+
+def resolve_profile(args):
+    import native_profile
+    ready = getattr(args, "profile", None)
+    description = getattr(args, "description", None)
+    if ready:
+        if args.editor_dir or args.algorithm or description:
+            raise ValueError("Choose either an Editor installation or a JSON profile.")
+        try:
+            return native_profile.load(ready)
+        except (OSError, ValueError) as exc:
+            raise ValueError("Could not verify the selected device profile. " + SETUP_HINT) from exc
+    if args.editor_dir and args.algorithm:
+        raise ValueError("Select just one Editor installation.")
+    if args.command == "setup" and not (args.editor_dir or args.algorithm or description):
+        for folder in (RESOURCE_DIR, BUNDLE):
+            try:
+                return native_profile.load(folder / PROFILE)
+            except (OSError, ValueError):
+                continue
+    try:
+        source = args.algorithm
+        if source is None:
+            folders = [args.editor_dir] if args.editor_dir else discover_editor()
+            if len(folders) != 1:
+                raise ValueError
+            source = editor_resource(folders[0])
+        if description:
+            verify_xml(source, description)
+        return native_profile.validate(native_profile.build(source))
+    except (OSError, ValueError) as exc:
+        raise ValueError("Could not verify an Ampero Editor 1.6.0 installation. " + SETUP_HINT) from exc
 
 
 def doctor(*, quiet=False) -> None:
@@ -67,10 +109,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("prerequisites")
-    setup = sub.add_parser("setup")
-    setup.add_argument("--editor-dir", type=Path, help="Installation root or Resource/Ampero/File directory")
-    setup.add_argument("--algorithm", type=Path)
-    setup.add_argument("--description", type=Path)
+    setup = sub.add_parser("setup", help="Verify device-profile.json or create it from Ampero Editor")
+    setup.add_argument("--editor-dir", type=Path, help="Ampero Editor installation folder")
+    setup.add_argument("--algorithm", type=Path, help=argparse.SUPPRESS)
+    setup.add_argument("--description", type=Path, help=argparse.SUPPRESS)
     setup.add_argument("--profile", type=Path, help="Ready-made native JSON profile")
     setup.add_argument("--template", type=Path, help="Optional compatible replacement for the bundled template")
     sub.add_parser("doctor")
@@ -84,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     template_check.add_argument("preset", type=Path)
     build = sub.add_parser("build-profile")
     build.add_argument("--editor-dir", type=Path)
-    build.add_argument("--algorithm", type=Path)
+    build.add_argument("--algorithm", type=Path, help=argparse.SUPPRESS)
     build.add_argument("--output", type=Path, default=RESOURCE_DIR / "device-profile.json")
     args = parser.parse_args(argv)
     if sys.version_info < (3, 10):
@@ -95,35 +137,11 @@ def main(argv: list[str] | None = None) -> int:
             print("Python " + sys.version.split()[0] + "; standard library only; no API key required")
         elif args.command in {"setup", "build-profile"}:
             import native_profile
-            ready = getattr(args, "profile", None)
-            if ready and (args.editor_dir or args.algorithm or args.description):
-                raise ValueError("Choose --profile or local Editor resource arguments")
-            if args.command == "setup" and not any((ready, args.editor_dir, args.algorithm, args.description)):
-                installed = resource("device-profile.json")
-                if installed.exists():
-                    ready = installed
-            if ready:
-                document = native_profile.load(ready)
-            else:
-                if args.editor_dir and args.algorithm:
-                    raise ValueError("Choose --editor-dir or --algorithm")
-                directory = args.editor_dir
-                if not args.algorithm:
-                    if directory is None:
-                        candidates = discover_editor()
-                        if len(candidates) != 1:
-                            raise ValueError("Editor discovery found zero or multiple candidates. Use --editor-dir or --algorithm.")
-                        directory = candidates[0]
-                    if not (directory / "algorithm_50.xml").is_file():
-                        directory = directory / "Resource/Ampero/File"
-                    args.algorithm = directory / "algorithm_50.xml"
-                if getattr(args, "description", None):
-                    verify_xml(args.algorithm, args.description)
-                document = native_profile.validate(native_profile.build(args.algorithm))
+            document = resolve_profile(args)
             if args.command == "build-profile":
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 args.output.write_bytes(native_profile.canonical(document))
-                print("Native profile built at " + str(args.output) + ". XML is no longer needed for runtime.")
+                print("Device profile saved to " + str(args.output))
                 return 0
             import profile_adapter
             selected = args.template or resource("template.prst")
@@ -159,7 +177,14 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("Expected a checksum-valid 510-byte single-record Mini structure")
             print("Software structure/checksum validation passed. Device import and sound remain unverified.")
     except (OSError, ValueError, TypeError, KeyError) as exc:
-        print(f"community: {exc}. Run setup with verified local files, then doctor.", file=sys.stderr)
+        message = str(exc)
+        if isinstance(exc, FileNotFoundError) and exc.filename and Path(exc.filename).name == PROFILE:
+            message = "Device profile not found. " + SETUP_HINT
+        elif isinstance(exc, json.JSONDecodeError):
+            message = "Invalid device profile JSON. " + SETUP_HINT
+        elif "profile" in message.lower() and SETUP_HINT not in message:
+            message += ". " + SETUP_HINT
+        print(f"community: {message}", file=sys.stderr)
         return 2
     return 0
 
