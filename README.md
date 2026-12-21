@@ -4,6 +4,8 @@ Make a preset for your **Hotone Ampero Mini (MP-50)** from a guitar sound you de
 
 ## Play your first preset
 
+See [what’s in v1.0.0-beta.1](CHANGELOG.md). The public download includes the preset template. Setup creates the device profile locally.
+
 For the Public Edition, install Python 3.10+ and Ampero Editor 1.6.0. Extract the ZIP or clone the repository. Open a terminal in the folder containing `community.py`. Use `python3` if that’s your Python command.
 
 ```sh
