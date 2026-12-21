@@ -1,0 +1,80 @@
+{
+  "format": "ampero-tone-spec-v3",
+  "device": "ampero-mini",
+  "title": "high-gain",
+  "guitar_context": {
+    "description": "bridge pickup"
+  },
+  "patch_metadata": {
+    "volume": 75,
+    "tempo": 120,
+    "position": "post"
+  },
+  "signal_chain": [
+    "FX1",
+    "FX2",
+    "AMP",
+    "NR",
+    "CAB",
+    "EQ",
+    "FX3",
+    "DLY",
+    "RVB"
+  ],
+  "modules": [
+    {
+      "slot": "FX1",
+      "model": "Squeezer",
+      "enabled": false,
+      "parameters": []
+    },
+    {
+      "slot": "FX2",
+      "model": "Toucher",
+      "enabled": false,
+      "parameters": []
+    },
+    {
+      "slot": "AMP",
+      "model": "Soloist 100 Lead",
+      "enabled": true,
+      "parameters": []
+    },
+    {
+      "slot": "NR",
+      "model": "Fast Gate",
+      "enabled": true,
+      "parameters": []
+    },
+    {
+      "slot": "CAB",
+      "model": "UK Green 4x12",
+      "enabled": true,
+      "parameters": []
+    },
+    {
+      "slot": "EQ",
+      "model": "Para EQ",
+      "enabled": true,
+      "parameters": []
+    },
+    {
+      "slot": "FX3",
+      "model": "Aozora Chorus",
+      "enabled": false,
+      "parameters": []
+    },
+    {
+      "slot": "DLY",
+      "model": "Analog Eko",
+      "enabled": false,
+      "parameters": []
+    },
+    {
+      "slot": "RVB",
+      "model": "Sweet Space",
+      "enabled": false,
+      "parameters": []
+    }
+  ]
+}

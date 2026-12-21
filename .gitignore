@@ -1,0 +1,10 @@
+resources/
+generated/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.prst
+!profiles/ampero-mini/template.prst
+*.xml
+device-profile.json
