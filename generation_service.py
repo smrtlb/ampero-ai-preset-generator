@@ -131,8 +131,7 @@ def generate_preset_from_tone_spec(tone_spec_document: dict[str, Any]) -> NewGen
     """Encode one local Tone Spec v3 without contacting an AI/provider."""
     try:
         validated = tone_spec.validate_tone_spec_v3(tone_spec_document)
-        template = profile_adapter.load_structural_template()
-        output, review = profile_adapter.construct(validated, template)
+        output, review = profile_adapter.construct(validated)
         if (len(output) != patch_model.FILE_SIZE or output[-2:] != ampero.checksum(output)
                 or ampero.layout(output) != [(patch_model.PRESET_OFFSET, patch_model.PRESET_SIZE)]):
             raise GenerationServiceError("Generated PRST validation failure")
@@ -143,7 +142,7 @@ def generate_preset_from_tone_spec(tone_spec_document: dict[str, Any]) -> NewGen
         raise GenerationServiceError("Tone Spec v3 is invalid") from exc
     return NewGenerationResult(
         tone_spec=validated,
-        source_sha256=hashlib.sha256(template).hexdigest(),
+        source_sha256=review['source_sha256'],
         output_sha256=hashlib.sha256(output).hexdigest(),
         prst_bytes=output,
         review={"title": validated["title"], **review},

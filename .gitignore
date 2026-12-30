@@ -8,3 +8,5 @@ __pycache__/
 !profiles/ampero-mini/template.prst
 *.xml
 device-profile.json
+
+!profiles/ampero-mini/device-profile.json

@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.0.0-beta.4 Standalone
+
+Since published beta.2: bundles firmware-native V2.2 JSON and the approved template.
+Removes Editor discovery/setup and private/XML dependencies from normal generation.
+Python 3.10+ standard library supports offline deterministic generation.
+Adopts all 31 reviewed official defaults; explicit settings win.
+Corrects routing, conditional sync, display domains, aliases and safe names.
+Initializes confirmed fresh fields; opaque bytes and inactive tails remain inherited.
+Adds full Hotone license and explicit MIT/non-commercial attribution boundaries.
+No USB, MIDI, GUI or audio preview.
+
+Beta.3 was a local standalone regression baseline.
+
+## Earlier published history
+
+# Changelog
+
 ## v1.0.0-beta.2
 
 - Setup checks for a verified `device-profile.json` before looking for Ampero Editor.

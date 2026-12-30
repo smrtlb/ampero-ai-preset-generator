@@ -1,9 +1,5 @@
 # Community hardware testing
 
-Optional software verification includes native Python 3.10, Linux and macOS runs,
-real Editor discovery paths and repeat generation with a saved JSON profile.
-Record the profile revision and technical hash. Check device import and sound separately.
-
 Back up existing presets, use a spare slot and start at a conservative playback level.
 
 Record device, firmware, Editor, operating system, generator revision, resource hashes, template hash, Tone Spec and output hash. Report Editor import, device loading and listening observations separately. Note clipping, effects, signal order, control response and changes after re-export.

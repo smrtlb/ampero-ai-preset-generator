@@ -2,25 +2,312 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:ampero-community:ampero-tone-spec-v3",
   "title": "Ampero Tone Specification v3",
-  "type": "object", "additionalProperties": false,
-  "required": ["format", "device", "title", "guitar_context", "patch_metadata", "signal_chain", "modules"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "device",
+    "title",
+    "guitar_context",
+    "patch_metadata",
+    "signal_chain",
+    "modules"
+  ],
   "properties": {
-    "format": {"const": "ampero-tone-spec-v3"}, "device": {"const": "ampero-mini"},
-    "title": {"type": "string", "minLength": 1, "maxLength": 20, "description":"Preset name. Application validation requires 1..20 UTF-8 bytes; JSON Schema maxLength counts characters and is only a conservative first check."},
-    "guitar_context": {"type": "object", "additionalProperties": false, "properties": {"description": {"type":"string", "maxLength":160}, "guitar_type": {"type":"string", "maxLength":160}, "pickup_type": {"type":"string", "maxLength":160}, "pickup_position": {"type":"string", "maxLength":160}}},
-    "patch_metadata": {"type":"object", "additionalProperties":false, "required":["volume","tempo","position"], "properties":{"volume":{"type":"integer","minimum":0,"maximum":99},"tempo":{"type":"integer","minimum":40,"maximum":250},"position":{"enum":["post","pre"]}}},
-    "signal_chain": {"type":"array", "minItems":9, "maxItems":9, "items":{"enum":["FX1","FX2","AMP","NR","CAB","EQ","FX3","DLY","RVB"]}},
-    "modules": {"type":"array", "minItems":9, "maxItems":9, "items":{"type":"object", "additionalProperties":false, "required":["slot","model","enabled","parameters"], "properties":{"slot":{"enum":["FX1","FX2","AMP","NR","CAB","EQ","FX3","DLY","RVB"]},"model":{"type":"string","minLength":1},"enabled":{"type":"boolean"},"parameters":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","value"],"properties":{"name":{"type":"string","minLength":1},"value":{"oneOf":[{"type":"number"},{"type":"string"}]}}}}}}},
-    "performance_controls": {
-      "type":"object", "additionalProperties":false,
+    "format": {
+      "const": "ampero-tone-spec-v3"
+    },
+    "device": {
+      "const": "ampero-mini"
+    },
+    "title": {
+      "type": "string",
+      "description": "Original title retained in review. Device name is 1..18 printable ASCII."
+    },
+    "guitar_context": {
+      "type": "object",
+      "additionalProperties": false,
       "properties": {
-        "quick_access": {"type":"array","minItems":0,"maxItems":3,"items":{"type":"object","additionalProperties":false,"required":["knob","slot","model","parameter"],"properties":{"knob":{"type":"integer","minimum":1,"maximum":3},"slot":{"enum":["FX1","FX2","AMP","NR","CAB","EQ","FX3","DLY","RVB"]},"model":{"type":"string","minLength":1},"parameter":{"type":"string","minLength":1}}}},
-        "ctrl": {"type":"object","additionalProperties":false,"properties":{"CTRL1":{"$ref":"#/$defs/ctrlTargets"},"CTRL2":{"$ref":"#/$defs/ctrlTargets"},"CTRL3":{"$ref":"#/$defs/ctrlTargets"}}},
-        "expression": {"type":"object","additionalProperties":false,"properties":{"targets":{"type":"array","minItems":0,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["target","slot","model","parameter","min","max","curve"],"properties":{"target":{"type":"integer","minimum":1,"maximum":4},"slot":{"enum":["FX1","FX2","AMP","NR","CAB","EQ","FX3","DLY","RVB"]},"model":{"type":"string","minLength":1},"parameter":{"type":"string","minLength":1},"min":{"type":"integer","minimum":0,"maximum":100},"max":{"type":"integer","minimum":0,"maximum":100},"curve":{"enum":["Line","Exp"]}}}},"volume_enabled":{"type":"boolean"}}}
+        "description": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "guitar_type": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "pickup_type": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "pickup_position": {
+          "type": "string",
+          "maxLength": 160
+        }
+      }
+    },
+    "patch_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "volume",
+        "tempo",
+        "position"
+      ],
+      "properties": {
+        "volume": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "tempo": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 250
+        },
+        "position": {
+          "enum": [
+            "post",
+            "pre"
+          ]
+        }
+      }
+    },
+    "signal_chain": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "enum": [
+          "FX1",
+          "FX2",
+          "AMP",
+          "NR",
+          "CAB",
+          "EQ",
+          "FX3",
+          "DLY",
+          "RVB"
+        ]
+      }
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slot",
+          "model",
+          "enabled",
+          "parameters"
+        ],
+        "properties": {
+          "slot": {
+            "enum": [
+              "FX1",
+              "FX2",
+              "AMP",
+              "NR",
+              "CAB",
+              "EQ",
+              "FX3",
+              "DLY",
+              "RVB"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "value"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "performance_controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quick_access": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "knob",
+              "slot",
+              "model",
+              "parameter"
+            ],
+            "properties": {
+              "knob": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3
+              },
+              "slot": {
+                "enum": [
+                  "FX1",
+                  "FX2",
+                  "AMP",
+                  "NR",
+                  "CAB",
+                  "EQ",
+                  "FX3",
+                  "DLY",
+                  "RVB"
+                ]
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "parameter": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "ctrl": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "CTRL1": {
+              "$ref": "#/$defs/ctrlTargets"
+            },
+            "CTRL2": {
+              "$ref": "#/$defs/ctrlTargets"
+            },
+            "CTRL3": {
+              "$ref": "#/$defs/ctrlTargets"
+            }
+          }
+        },
+        "expression": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "targets": {
+              "type": "array",
+              "minItems": 0,
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "target",
+                  "slot",
+                  "model",
+                  "parameter",
+                  "min",
+                  "max",
+                  "curve"
+                ],
+                "properties": {
+                  "target": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  },
+                  "slot": {
+                    "enum": [
+                      "FX1",
+                      "FX2",
+                      "AMP",
+                      "NR",
+                      "CAB",
+                      "EQ",
+                      "FX3",
+                      "DLY",
+                      "RVB"
+                    ]
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "parameter": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "min": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "curve": {
+                    "enum": [
+                      "Line",
+                      "Exp"
+                    ]
+                  }
+                }
+              }
+            },
+            "volume_enabled": {
+              "type": "boolean"
+            }
+          }
+        }
       }
     }
   },
   "$defs": {
-    "ctrlTargets": {"type":"array","uniqueItems":true,"items":{"enum":["FX1","FX2","AMP","NR","CAB","EQ","FX3","DLY","RVB"]}}
+    "ctrlTargets": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "FX1",
+          "FX2",
+          "AMP",
+          "NR",
+          "CAB",
+          "EQ",
+          "FX3",
+          "DLY",
+          "RVB"
+        ]
+      }
+    }
   }
 }

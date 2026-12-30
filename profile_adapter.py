@@ -1,8 +1,8 @@
 """Profile-driven construction of complete Ampero Mini presets.
 
 This is deliberately independent of the historical donor-transition path.  It
-uses only the hash-checked Mini profile, a committed structural template, and
-the confirmed core metadata/order writers.
+uses the hash-checked Mini profile and confirmed core writers. Fresh firmware
+construction retains a compatibility source only for unresolved PRST regions.
 """
 from __future__ import annotations
 
@@ -54,7 +54,11 @@ class ProfileAdapterError(ValueError):
 
 def load_structural_template() -> bytes:
     local_path = os.environ.get("AMPERO_TEMPLATE")
-    source = (Path(local_path) if local_path else STRUCTURAL_TEMPLATE).read_bytes()
+    bundled = ampero.PROFILES / DEVICE / "template.prst"
+    template = STRUCTURAL_TEMPLATE if STRUCTURAL_TEMPLATE.exists() else bundled
+    source = (Path(local_path) if local_path else template).read_bytes()
+    if not local_path and hashlib.sha256(source).hexdigest() != LOCAL_TEMPLATE_SHA256:
+        raise ProfileAdapterError("Built-in template identity mismatch")
     if local_path:
         validate_local_template(source)
     if (len(source) != FILE_SIZE or ampero.layout(source) != [(PRESET_OFFSET, PRESET_SIZE)]
@@ -73,7 +77,7 @@ def template_overwritten_offsets(schema: dict[str, Any]) -> set[int]:
     """
     written = set(range(52, 72)) | {51, 440, 477, 478, 508, 509}
     # Complete normalized controls and routing are always written by construct.
-    for start, size in ((74, 9), (115, 28), (444, 12), (458, 18)):
+    for start, size in ((74, 9), (115, 28), (444, 12), (457, 18)):
         written.update(range(start, start + size))
     for index, slot in enumerate(SLOTS):
         common = set(range(1, 16))
@@ -132,7 +136,7 @@ def validate_local_template(source: bytes, schema: dict[str, Any] | None = None)
 
 def _model(schema: dict[str, Any], slot: str, name: str) -> dict[str, Any]:
     matches = [model for model in schema["models"]
-               if model["slot"] == slot and model["name"] == name]
+               if model["slot"] == slot and name in (model["name"], *model.get("aliases", ()))]
     if len(matches) != 1:
         raise ProfileAdapterError(f"Unknown or ambiguous model for {slot}")
     ids = [parameter["id"] for parameter in matches[0]["parameters"]]
@@ -150,7 +154,8 @@ def _default(parameter: dict[str, Any]) -> int:
 
 
 def _parameter(model: dict[str, Any], name: str) -> dict[str, Any]:
-    matches = [parameter for parameter in model["parameters"] if parameter["name"] == name]
+    matches = [parameter for parameter in model["parameters"]
+               if name in (parameter["name"], *parameter.get("aliases", ()))]
     if len(matches) != 1:
         raise ProfileAdapterError(f"Unknown or ambiguous parameter for {model['name']}")
     return matches[0]
@@ -231,6 +236,9 @@ def _capability(slot: str, model: dict[str, Any], parameter: dict[str, Any]) -> 
     name = parameter["name"]
     if _parameter_word_id(model, parameter) is None:
         return None
+    if "scale" in parameter:
+        from firmware_profile import capability
+        return capability(model, parameter)
     if _is_pure_eko(model) and parameter["id"] == 3 and name == "Time":
         return {
             "kind": "conditional",
@@ -411,8 +419,11 @@ def capability_context() -> dict[str, Any]:
                                 if len(ampero.candidates(schema, slot, model["internal_model_id"])) == 1
                                 else []),
                             "omitted_parameters": "use verified profile defaults"})
+            if schema.get("firmware"):
+                entries[-1].update(aliases=model["aliases"], resource=model["resource"],
+                                   omitted_parameters="official firmware defaults")
         slots[slot] = entries
-    return {"device": DEVICE,
+    context = {"device": DEVICE,
             "preset_title": {
                 "required": True,
                 "utf8_bytes": {"min": 1, "max": PRESET_NAME_SIZE},
@@ -478,7 +489,7 @@ def capability_context() -> dict[str, Any]:
                 "Quick Access OFF: no controlled serialization evidence",
                 "Expression curves other than Line and Exp",
                 "Physical expression-pedal response: not hardware-tested",
-                "Trem Jet Flg Sync: Editor/profile persistence defect",
+                *([] if schema.get("firmware") else ["Trem Jet Flg Sync: Editor/profile persistence defect"]),
                 "Anonymous CAB profile rows: not public model identities",
             ],
             "planning_policy": [
@@ -492,12 +503,33 @@ def capability_context() -> dict[str, Any]:
                 "Create expression assignments only when requested or clearly useful, using confirmed ranges and curves.",
                 "Omitted CTRL and expression entries normalize to neutral OFF states; omitted Quick Access entries use the documented project defaults because Quick Access OFF is unsupported.",
                 "Preserve explicit Tempo and Volume values within the confirmed Editor UI domains; use defaults 120 and 75 when musical intent does not supply them.",
-                "For DLY Pure Eko, Time is milliseconds when Sync is Off and a rhythmic-division label when Sync is On; never mix or convert the domains.",
-                "When DLY Pure Eko Sync is explicitly On, explicitly provide a rhythmic Time division.",
-                "Use explicit pre/post requests or the default post label without inferring broader routing semantics.",
-                "Verified profile-defined semantics are writable; ambiguous controls use profile defaults.",
+                *(_firmware_guidance() if schema.get("firmware") else [
+                    "For DLY Pure Eko, Time is milliseconds when Sync is Off and a rhythmic-division label when Sync is On; never mix or convert the domains.",
+                    "When DLY Pure Eko Sync is explicitly On, explicitly provide a rhythmic Time division.",
+                    "Use explicit pre/post requests or the default post label without inferring broader routing semantics.",
+                    "Verified profile-defined semantics are writable; ambiguous controls use profile defaults.",
+                ]),
             ],
             }
+    if schema.get("firmware"):
+        context["preset_title"] = {"required": True, "device_name": "1..18 printable ASCII",
+                                   "policy": "Keep original in review. Replace unsupported characters with spaces, trim, shorten or use Ampero Mini."}
+        context["patch_metadata"]["position"]["evidence_boundary"] = "Pre/post places pedal volume before/after the chain."
+        context["performance_controls"]["assignment_semantics"] = "Assignments identify controls independently of preset values."
+        context["firmware_version"] = schema["device_profile"]["provenance"]["firmware"]
+        context['generation_policy'] = 'primary Hotone V2.2; official omitted-control defaults; explicit values win'
+        context['construction'] = {'template_independence': 'PARTIAL',
+                                   'compatibility': 'opaque bytes 72/479 and inactive PRST tails'}
+    return context
+
+
+def _firmware_guidance():
+    return [
+        "Use factory models unless a specific installed clone is requested.",
+        "Official defaults initialize omitted controls. Choose explicit voicing from musical intent.",
+        "Each enabled Sync requires its own explicit division. Use the free domain otherwise.",
+        "Trem Jet Flg Sync may be lost when resaved by the Editor.",
+    ]
 
 
 def _validate_patch_metadata(metadata: Any) -> dict[str, Any]:
@@ -512,6 +544,12 @@ def _validate_patch_metadata(metadata: Any) -> dict[str, Any]:
 
 
 def _stored_value(slot: str, model: dict[str, Any], parameter: dict[str, Any], value: Any) -> int:
+    if "scale" in parameter:
+        from firmware_profile import stored
+        try:
+            return stored(parameter, value)
+        except ValueError as exc:
+            raise ProfileAdapterError(str(exc)) from exc
     capability = _capability(slot, model, parameter)
     if capability is None:
         raise ProfileAdapterError(f"Parameter is not AI-writable: {parameter['name']}")
@@ -610,6 +648,15 @@ def _validate_models(plan: dict[str, Any], schema: dict[str, Any]) -> dict[str, 
             seen.add(word_id)
             resolved.append((parameter, word_id, item["value"]))
 
+        if schema.get("firmware"):
+            from firmware_profile import resolve
+            try:
+                writes = resolve(model, resolved)
+            except ValueError as exc:
+                raise ProfileAdapterError(str(exc)) from exc
+            selected[slot] = {"model": model, "enabled": enabled, "writes": writes}
+            continue
+
         pure_eko = _is_pure_eko(model)
         effective_sync = False
         explicit_time = False
@@ -643,13 +690,76 @@ def _validate_performance_controls(plan: dict[str, Any], schema: dict[str, Any],
     return normalize_performance_controls(plan, schema, selected)
 
 
+def fresh_firmware_record(schema, selected, compatibility):
+    """Initialize confirmed fields, copying only unresolved PRST regions.
+
+    Evidence: FORMAT.md and 9-06-023-prst-byte-map.csv. Container constants
+    describe observed files, not MIDI or flash. Never use for lossless editing.
+    """
+    output = bytearray(FILE_SIZE)
+    assigned = set()
+
+    def put(offset, data):
+        output[offset:offset + len(data)] = data
+        assigned.update(range(offset, offset + len(data)))
+
+    put(0, b'TSRP')
+    put(4, struct.pack('<I', FILE_SIZE - 11))
+    put(8, b'd-PM')  # empirical container tag; product interpretation unknown
+    put(12, struct.pack('<H', 352))  # empirical constant; not a firmware version
+    put(14, struct.pack('<H', 1))
+    put(16, bytes(16))  # confirmed constant in observed single-preset headers
+    put(32, struct.pack('<II', PRESET_OFFSET, PRESET_SIZE))
+    put(40, b'MRAP')
+    put(44, struct.pack('<I', PRESET_SIZE - 8))
+    put(48, bytes((1, 0, 0, 75)))  # user bank, first index, undeleted, level
+    put(52, b'Ampero Mini'.ljust(20, b'\0'))
+    retained = {72, 479}
+    put(73, bytes(11))  # EXP state, CTRL masks, CTRL function
+    put(84, bytes((0, 100, 0)))  # hidden EXP0 volume range and curve
+    for start in range(87, 115, 7):
+        # Selector 0 disables EXP0; its model/index are ignored (byte map).
+        # Use the established PRST OFF payload rather than MIDI zero payload.
+        put(start, bytes((0, 1, 0, 0, 0, 100, 0)))
+    for start in range(115, 143, 7):
+        put(start, bytes((0, 1, 0, 0, 0, 100, 0)))  # confirmed PRST OFF record
+    for index, slot in enumerate(SLOTS):
+        model = selected[slot]['model']
+        start = 143 + 33 * index
+        put(start, bytes((int(selected[slot]['enabled']),)))
+        put(start + 1, struct.pack('<H', model['internal_model_id']))
+        for p in model['parameters']:
+            put(start + 3 + 2 * (p['id'] - 1), struct.pack('<H', _default(p)))
+        retained.update(range(start + 3 + 2 * len(model['parameters']), start + 33))
+    put(440, struct.pack('<I', 120))  # BPM byte plus observed zero padding
+    for item in _canonical_quick_access(schema, selected):
+        model = selected[item['slot']]['model']
+        p = _parameter(model, item['parameter'])
+        put(444 + 4 * (item['knob'] - 1),
+            bytes((ampero.QUICK_ACCESS_SLOT_CODES[item['slot']],))
+            + struct.pack('<H', model['internal_model_id']) + bytes((p['id'] - 1,)))
+    put(456, bytes(1))  # CTRL tap flag off
+    put(457, struct.pack('>9H', *range(9)))
+    put(475, bytes((0, 1, 1, 0)))  # LED off, EXP0/1 parameters, Post
+    put(480, bytes(27))  # observed PRST reserve constant
+    put(507, bytes((4,)))  # observed trailer; semantics unknown
+    for offset in retained:
+        put(offset, compatibility[offset:offset + 1])
+    put(508, ampero.checksum(output))
+    if assigned != set(range(FILE_SIZE)):
+        raise ProfileAdapterError('Fresh constructor has uninitialized fields')
+    return bytes(output), sorted(retained)
+
+
 def construct(plan: dict[str, Any], source: bytes | None = None) -> tuple[bytes, dict[str, Any]]:
     """Construct one full preset from a validated semantic plan.
 
-    The caller may supply bytes only for test injection; normal production use
-    always loads the immutable committed structural template.
+    Fresh firmware generation initializes confirmed fields independently.
+    Explicit sources retain source-based behavior. Lossless editing uses the
+    codec and targeted mutation writers, never fresh initialization.
     """
     template = load_structural_template() if source is None else bytes(source)
+    source_sha256 = hashlib.sha256(template).hexdigest()
     if (len(template) != FILE_SIZE or ampero.layout(template) != [(PRESET_OFFSET, PRESET_SIZE)]
             or template[-2:] != ampero.checksum(template)):
         raise ProfileAdapterError("Structural source is invalid")
@@ -659,10 +769,21 @@ def construct(plan: dict[str, Any], source: bytes | None = None) -> tuple[bytes,
     order = plan.get("signal_chain", DEFAULT_SIGNAL_CHAIN)
     metadata = _validate_patch_metadata(
         plan.get("patch_metadata", {"volume": 75, "tempo": 120, "position": "post"}))
+    retained = None
+    if schema.get('firmware') and source is None:
+        template, retained = fresh_firmware_record(schema, selected, template)
     output = bytearray(template)
     name_start = PRESET_OFFSET + PRESET_NAME_OFFSET
-    output[name_start:name_start + PRESET_NAME_SIZE] = _preset_name_bytes(plan.get("title"))
     review_modules, warnings = [], []
+    title = plan.get("title")
+    details = {}
+    if schema.get("firmware"):
+        from firmware_profile import device_name, displayed
+        title = device_name(title)
+        details = {"device_name": title, "default_policy": "Hotone V2.2", "official_defaults": {}}
+        if title != plan["title"]:
+            warnings.append(f"Device name shortened or substituted for printable ASCII export: {title}")
+    output[name_start:name_start + PRESET_NAME_SIZE] = _preset_name_bytes(title)
     for index, slot in enumerate(SLOTS):
         pos = PRESET_OFFSET + 103 + 33 * index
         model = selected[slot]["model"]
@@ -672,13 +793,20 @@ def construct(plan: dict[str, Any], source: bytes | None = None) -> tuple[bytes,
                   for parameter in model["parameters"]
                   if _parameter_word_id(model, parameter) is not None}
         explicit = {}
-        for parameter, word_id, stored, displayed in selected[slot]["writes"]:
+        for parameter, word_id, stored, requested in selected[slot]["writes"]:
             values[word_id] = stored
-            explicit[parameter["name"]] = displayed
+            explicit[parameter["name"]] = requested
         for parameter in model["parameters"]:
             word_id = _parameter_word_id(model, parameter)
             if word_id is not None:
                 struct.pack_into("<H", block, 3 + 2 * (word_id - 1), values[word_id])
+        if schema.get("firmware"):
+            details["official_defaults"][slot] = {
+                p["name"]: displayed(p, p["default"]) for p in model["parameters"] if p["name"] not in explicit}
+            if model["resource"] == "clone":
+                warnings.append(f"{slot} requires the selected clone installed on the device")
+            if model["name"] == "Trem Jet" and values[6]:
+                warnings.append("Trem Jet Flg Sync may be lost if resaved by the Editor")
         output[pos:pos + 33] = block
         unresolved = [parameter["name"] for parameter in model["parameters"]
                       if _capability(slot, model, parameter) is None]
@@ -700,7 +828,11 @@ def construct(plan: dict[str, Any], source: bytes | None = None) -> tuple[bytes,
         raise ProfileAdapterError(str(exc)) from exc
     if result[-2:] != ampero.checksum(result) or ampero.layout(result) != [(PRESET_OFFSET, PRESET_SIZE)]:
         raise ProfileAdapterError("Constructed PRST validation failure")
-    return result, {"signal_chain": list(order), "modules": review_modules,
+    if retained is not None:
+        details['construction'] = {'policy': 'confirmed-fields-with-compatibility-v1',
+                                   'compatibility_offsets': retained,
+                                   'template_independence': 'PARTIAL'}
+    return result, {**details, "signal_chain": list(order), "modules": review_modules,
                     "patch_metadata": metadata, "warnings": warnings,
                     "performance_controls": ampero.read_performance_controls(result, schema),
-                    "source_sha256": hashlib.sha256(template).hexdigest()}
+                    "source_sha256": source_sha256}

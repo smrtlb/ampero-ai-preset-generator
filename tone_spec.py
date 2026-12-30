@@ -356,15 +356,17 @@ def validate_tone_spec_v3(tone_spec: dict) -> dict:
     title = spec["title"]
     if not isinstance(title, str):
         raise ToneSpecificationError("Tone Specification v3 title must be a string")
-    if not title.strip():
+    schema = ampero.load_device_profile(DEVICE)
+    firmware = schema.get("firmware")
+    if not firmware and not title.strip():
         raise ToneSpecificationError("Tone Specification v3 title must encode to 1..20 UTF-8 bytes")
-    if "\0" in title:
+    if not firmware and "\0" in title:
         raise ToneSpecificationError("Tone Specification v3 title must not contain NUL")
     try:
         title_bytes = title.encode("utf-8")
     except UnicodeEncodeError as exc:
         raise ToneSpecificationError("Tone Specification v3 title must be valid UTF-8 text") from exc
-    if not 1 <= len(title_bytes) <= 20:
+    if not firmware and not 1 <= len(title_bytes) <= 20:
         raise ToneSpecificationError("Tone Specification v3 title must encode to 1..20 UTF-8 bytes")
     if not isinstance(spec["guitar_context"], dict):
         raise ToneSpecificationError("Tone Specification v3 guitar context is invalid")
@@ -373,7 +375,6 @@ def validate_tone_spec_v3(tone_spec: dict) -> dict:
         raise ToneSpecificationError("Tone Specification v3 guitar context is invalid")
     try:
         import profile_adapter
-        schema = ampero.load_device_profile(DEVICE)
         selected = profile_adapter._validate_models(spec, schema)
         profile_adapter._validate_performance_controls(spec, schema, selected)
         profile_adapter._validate_patch_metadata(spec["patch_metadata"])

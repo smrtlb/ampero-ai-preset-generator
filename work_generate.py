@@ -26,6 +26,8 @@ def _summary(result: Any, output: Path) -> dict[str, Any]:
     return {"output": str(output), "output_sha256": result.output_sha256,
             "validation": "valid 510-byte Ampero Mini PRST with checksum",
             "title": review["title"], "signal_chain": review["signal_chain"],
+            **({key: review[key] for key in ("device_name", "default_policy", "official_defaults", "construction") if key in review}
+               if "device_name" in review else {}),
             "models": [{"slot": module["slot"], "model": module["model"],
                         "enabled": module["enabled"],
                         "state": "ON" if module["enabled"] else "OFF"}

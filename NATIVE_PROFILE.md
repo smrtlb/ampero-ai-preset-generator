@@ -1,49 +1,6 @@
-# Native device profile specification
+# Firmware-native technical profile
 
-The format identifier is `ampero-device-profile-v2`. `profile_version` identifies
-the device data revision independently of the format. This implementation accepts
-Ampero Mini revision 1 and adapter policy `ampero-mini-v3-1` only. Other device
-adapters may adopt the envelope later. Merely changing the device name does not
-implement another device.
-
-The envelope contains device identification, ordered physical slots, adapter policy,
-source provenance, ordered models and integrity. Each model records its slot,
-technical name, internal model ID and ordered parameter list. Empty catalog names
-are retained for coverage and remain unavailable to Tone Spec generation.
-
-Parameters record ID, name, original control order and control type. Stored ranges
-contain min, max and default. Display ranges contain min, max and step. Null means
-the source supplies no value. Representation contains value_type and nullable
-frames. Menus are ordered arrays of technical names and optional source IDs.
-Parameter arrays retain the parser's stable ID ordering. Duplicate IDs remain
-separate entries with distinct source order. No map keyed solely by parameter ID
-is used.
-
-Conversion and physical word interpretation remain bound to the existing versioned
-adapter policy. The profile preserves its required inputs instead of inventing new
-conversion formulas. This includes duplicate IDs, Trem Jet's approved word mapping,
-unresolved Flg Sync, Pure Eko Sync-dependent Time, enums, switch types and the Frames
-flag used for inferred ranges. Unsupported controls stay unsupported. Encoding and
-Tone Specification v3 are unchanged.
-
-The native profile retains technical control definitions and source provenance,
-including the verified source digest and Editor version. It omits artwork and
-descriptive text. The duplicate Step annotation retains its original values
-and the parser's keep-first ambiguity policy.
-
-Canonical output is UTF-8, sorted object keys, two-space indentation and one final
-LF. Array ordering is significant. Integrity is SHA-256 of canonical model data.
-This adapter pins that technical projection independently, so changing data and
-recomputing its self-declared checksum cannot authorize an incompatible profile.
-Envelope values, slots, policy, source provenance and projection are validated.
-Duplicate JSON object keys and non-finite numbers are rejected. This is local
-compatibility validation, not a publisher signature or authorization grant.
-
-New community-maintained data revisions require explicit adapter review and an
-updated technical identity plus tests. The format has room for further devices,
-but currently unrecognized versions, fields and devices fail closed.
-
-Run `python community.py setup` to configure the included template and save
-`resources/ampero-mini/device-profile.json`. First use requires a compatible
-Ampero Editor installation or an existing verified JSON profile. Generation
-then works offline. Keep derived profiles out of Git.
+V2.2: 317 positions, 1,619 controls, 64 sync relationships.
+Profile SHA-256: 8df87a6aadb7be9f80a309028a68e0e3559b62a725c171367267d9df25e5f2db.
+Template SHA-256: 29223865ea61abfa21642939cd5dcb168e33074c1ea79be17b0daff3d0259365.
+Keep both unchanged. See THIRD_PARTY_NOTICES.md for provenance and restrictions.

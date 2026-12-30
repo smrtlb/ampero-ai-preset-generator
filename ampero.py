@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import struct
-import xml.etree.ElementTree as ET
 
 SLOTS = ('FX1', 'FX2', 'AMP', 'NR', 'CAB', 'EQ', 'FX3', 'DLY', 'RVB')
 UNUSED = (0x4800, 0x7000)
@@ -21,9 +20,8 @@ PATCH_POSITION_OFFSET = 438
 PATCH_VOLUME_VALUES = frozenset(range(256))
 PATCH_TEMPO_VALUES = frozenset(range(256))
 PATCH_POSITION_VALUES = {'post': 0, 'pre': 1}
-# Record-relative start of the nine hardware-confirmed little-endian position
-# words, indexed by the fixed physical module order in SLOTS.
-SIGNAL_CHAIN_ORDER_OFFSET = 418
+# Nine high-first pairs indexed by physical slot. The next byte (475) is CTRL LED.
+SIGNAL_CHAIN_ORDER_OFFSET = 417
 SIGNAL_CHAIN_ORDER_ENTRY_WIDTH = 2
 SIGNAL_CHAIN_ORDER_SIZE = len(SLOTS) * SIGNAL_CHAIN_ORDER_ENTRY_WIDTH
 # Record-relative enabled-state bytes confirmed by the Task 3-10-001
@@ -90,104 +88,7 @@ def number(value):
     x = float(value)
     return int(x) if x.is_integer() else x
 
-def load_schema(path, description=None):
-    text = Path(path).read_text(encoding='utf-8-sig')
-    warnings = []
-    # Only tolerate the known duplicate Step; never silently recover arbitrary XML.
-    def clean_tag(match):
-        seen = {}
-        def clean_attr(a):
-            key, value = a.group(1), a.group(2)
-            if key in seen:
-                if key != 'Step' or (seen[key], value) != ('1', '10'):
-                    raise ValueError('Unsupported duplicate XML attribute: ' + key)
-                warnings.append({'kind': 'duplicate_attribute', 'attribute': key,
-                                 'values': [seen[key], value], 'policy': 'keep_first; ambiguous',
-                                 'tag': match.group()})
-                return ''
-            seen[key] = value
-            return a.group()
-        return re.sub(r'(\w+)\s*=\s*"([^"]*)"', clean_attr, match.group())
-    root = ET.fromstring(re.sub(r'<[^!?/][^>]*>', clean_tag, text))
-    descriptions = {}
-    if description:
-        for cat in ET.parse(description).findall('.//Catalog'):
-            for alg in cat.findall('Algorithm'):
-                descriptions[(cat.get('Name'), alg.get('Name'))] = dict(alg.attrib)
-    plugin = root.find('./Base/Plugin')
-    version = root.find('./Base/Version')
-    metadata = {
-        'plugin_description': plugin.get('Description') if plugin is not None else None,
-        'plugin_version': version.get('Plugin') if version is not None else None,
-        'configuration_version': version.get('Configuration') if version is not None else None,
-    }
-    models = []
-    for cat in root.findall('.//Catalog'):
-        for alg in cat.findall('Algorithm'):
-            attrs = dict(alg.attrib)
-            model = {'slot': cat.get('Name'), 'name': alg.get('Name'),
-                     'internal_model_id': int(alg.get('BaseIndex')) + int(alg.get('ChildIndex')),
-                     'base_index': int(alg.get('BaseIndex')), 'child_index': int(alg.get('ChildIndex')),
-                     'index': int(alg.get('Index')), 'attributes': attrs, 'parameters': []}
-            model['description'] = descriptions.get((model['slot'], model['name']))
-            for source_order, control in enumerate(alg):
-                if control.get('ID') is None:
-                    continue
-                a = dict(control.attrib)
-                param = {'id': int(a['ID']), 'name': a.get('Name'), 'type': control.tag,
-                         'source_order': source_order,
-                         'default': number(a.get('DefaultValue')),
-                         'min': number(a.get('Min')), 'max': number(a.get('Max')),
-                         'display_min': number(a.get('DisplayMin')),
-                         'display_max': number(a.get('DisplayMax')),
-                         'value_type': a.get('valueType'), 'step': number(a.get('Step')),
-                         'menu': [dict(m.attrib) for m in control.findall('Menu')],
-                         'attributes': a}
-                model['parameters'].append(param)
-            model['parameters'].sort(key=lambda p: p['id'])
-            models.append(model)
-    grouped = {}
-    for m in models:
-        key = (m['slot'], m['internal_model_id'])
-        grouped.setdefault(key, []).append(m['name'])
-        ids = [p['id'] for p in m['parameters']]
-        if len(ids) != len(set(ids)):
-            warnings.append({'kind': 'duplicate_parameter_id', 'slot': m['slot'], 'name': m['name']})
-    for (slot, mid), names in grouped.items():
-        if len(names) > 1:
-            warnings.append({'kind': 'duplicate_model_id', 'slot': slot, 'id': mid, 'names': names})
-    return {'format': 'ampero-schema-v1', 'source_sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest(),
-            'metadata': metadata,
-            'warnings': warnings, 'models': models}
 
-def load_device_profile(name):
-    if not name or Path(name).name != name:
-        raise ValueError('Invalid device profile name')
-    native_path = os.environ.get('AMPERO_NATIVE_PROFILE')
-    if native_path:
-        if name != 'ampero-mini':
-            raise ValueError('Native adapter currently supports ampero-mini only')
-        import native_profile
-        return native_profile.schema(native_profile.load(Path(native_path)))
-    manifest_path = PROFILES / name / 'profile.json'
-    resource_root = os.environ.get('AMPERO_RESOURCE_DIR')
-    profile_dir = Path(resource_root) if resource_root and name == 'ampero-mini' else PROFILES / name
-    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-    if manifest.get('format') != 'ampero-device-profile-v1' or manifest.get('id') != name:
-        raise ValueError('Invalid device profile manifest')
-    paths = {}
-    for key in ('algorithm', 'description_en'):
-        entry = manifest.get(key, {})
-        path = profile_dir / entry.get('path', '')
-        if path.resolve().parent != profile_dir.resolve():
-            raise ValueError('Device profile resource must be inside its profile directory')
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        if digest != entry.get('sha256'):
-            raise ValueError(f'Device profile {key} hash mismatch')
-        paths[key] = path
-    schema = load_schema(paths['algorithm'], paths['description_en'])
-    schema['device_profile'] = manifest
-    return schema
 
 def candidates(schema, slot, mid):
     return [m for m in schema['models'] if m['slot'] == slot and m['internal_model_id'] == mid]
@@ -324,7 +225,7 @@ def read_patch_metadata(b, preset_index=0):
 
 def _signal_chain_positions_at(b, offset):
     start = offset + SIGNAL_CHAIN_ORDER_OFFSET
-    return tuple(u16(b, start + index * SIGNAL_CHAIN_ORDER_ENTRY_WIDTH)
+    return tuple(struct.unpack_from('>H', b, start + index * SIGNAL_CHAIN_ORDER_ENTRY_WIDTH)[0]
                  for index in range(len(SLOTS)))
 
 
@@ -476,7 +377,7 @@ def mutate_signal_chain_order(b, signal_chain_order, preset_index=0):
     output = bytearray(source)
     table_start = record_offset + SIGNAL_CHAIN_ORDER_OFFSET
     for physical_index, slot in enumerate(SLOTS):
-        struct.pack_into('<H', output,
+        struct.pack_into('>H', output,
                          table_start + physical_index * SIGNAL_CHAIN_ORDER_ENTRY_WIDTH,
                          position_by_slot[slot])
     output[-2:] = checksum(output)
@@ -545,7 +446,7 @@ def _assignment_identity(schema, slot, model_name, parameter_name):
     if not isinstance(slot, str) or slot not in SLOTS:
         raise PerformanceControlError('Unknown performance-control slot')
     models = [model for model in schema.get('models', ())
-              if model.get('slot') == slot and model.get('name') == model_name]
+              if model.get('slot') == slot and model_name in (model.get('name'), *model.get('aliases', ()))]
     if len(models) != 1:
         raise PerformanceControlError(f'Unknown or ambiguous model for {slot}')
     model = models[0]
@@ -553,7 +454,7 @@ def _assignment_identity(schema, slot, model_name, parameter_name):
         raise PerformanceControlError(
             f'Model has no unique assignment identity: {model_name}')
     parameters = [parameter for parameter in model['parameters']
-                  if parameter.get('name') == parameter_name]
+                  if parameter_name in (parameter.get('name'), *parameter.get('aliases', ()))]
     if len(parameters) != 1:
         raise PerformanceControlError(
             f'Unknown or ambiguous parameter for {slot} / {model_name}')
@@ -811,11 +712,28 @@ def decode(b, schema):
                 par = {'id': pid, 'offset': po, 'stored': raw, 'unused': raw in UNUSED}
                 if len(ps) == 1:
                     par['name'] = ps[0]['name']
-                    par['conversion'] = conversion(model, ps[0], raw)
-                    if module['parameter_layout_status'] == 'conflicts_xml':
+                    if schema.get('firmware'):
+                        from firmware_profile import displayed
+                        link = ps[0].get('sync')
+                        switch = u16(b, pos+3+2*(link['switch_id']-1)) if link else 0
+                        try:
+                            if switch not in (0, 1):
+                                raise ValueError('Invalid sync flag')
+                            value = displayed(ps[0], raw, bool(switch))
+                            par['conversion'] = {'status': 'firmware', 'displayed': value}
+                        except ValueError:
+                            par['conversion'] = {'status': 'invalid_word', 'displayed': None}
+                    else:
+                        par['conversion'] = conversion(model, ps[0], raw)
+                    if not schema.get('firmware') and module['parameter_layout_status'] == 'conflicts_xml':
                         par['conversion'] = {'status': 'unknown_model_layout', 'displayed': None,
                                              'note': 'XML parameter IDs differ from active stored IDs; names are candidates only'}
                 module['parameters'].append(par)
+            if schema.get('firmware') and model:
+                module['mapping_status'] = 'firmware_unique'
+                module['parameter_layout_status'] = ('invalid_word' if any(
+                    p.get('conversion', {}).get('status') == 'invalid_word' for p in module['parameters'])
+                    else 'matches_firmware')
             preset['modules'].append(module)
         try:
             preset['performance_controls'] = _performance_controls_at(b, off, schema)
@@ -828,6 +746,8 @@ def decode(b, schema):
     return result
 
 def validate_value(model, param, value):
+    if 'scale' in param:
+        raise ValueError('Use Tone Specification v3 for firmware-aware writes')
     if param['value_type'] == '2':
         raise ValueError('valueType 2 conflicts with observed data; editing unsupported')
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 65535:
@@ -873,6 +793,8 @@ def encode(doc, schema):
                 matches = candidates(schema, bm['slot'], bm['internal_model_id'])
                 if len(matches) != 1 or bp['unused']:
                     raise ValueError('Cannot edit an unknown/ambiguous model or unused parameter')
+                if schema.get('firmware'):
+                    raise ValueError('Use Tone Specification v3 for firmware-aware writes')
                 if bm['parameter_layout_status'] != 'matches_xml':
                     raise ValueError('Module parameter layout conflicts with XML; editing unsupported')
                 ps = [x for x in matches[0]['parameters'] if x['id'] == bp['id']]
@@ -911,41 +833,13 @@ def write_new(path, data):
     with Path(path).open('xb') as f:
         f.write(data)
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--profile', help='Named device profile from profiles/')
-    parser.add_argument('--schema')
-    parser.add_argument('--description', default=None)
-    sub = parser.add_subparsers(dest='command', required=True)
-    s = sub.add_parser('schema'); s.add_argument('output')
-    for name in ('decode', 'encode'):
-        s = sub.add_parser(name); s.add_argument('input'); s.add_argument('output')
-    s = sub.add_parser('patch'); s.add_argument('input'); s.add_argument('output')
-    s.add_argument('--set', action='append', required=True, dest='assignments')
-    s.add_argument('--preset', type=int, default=0)
-    g = s.add_mutually_exclusive_group(required=True)
-    g.add_argument('--stored', action='store_true'); g.add_argument('--displayed', action='store_true')
-    s = sub.add_parser('verify'); s.add_argument('input')
-    args = parser.parse_args()
-    try:
-        if args.command == 'verify':
-            b = Path(args.input).read_bytes()
-            print(json.dumps({'valid': True, 'presets': len(layout(b)), 'checksum': b[-2:].hex()})); return
-        if args.profile and (args.schema or args.description):
-            raise ValueError('--profile cannot be combined with --schema or --description')
-        schema = (load_device_profile(args.profile) if args.profile
-                  else load_schema(args.schema or ROOT/'algorithm.xml', args.description))
-        if args.command == 'schema':
-            out = json.dumps(schema, ensure_ascii=False, indent=2).encode('utf-8')
-        elif args.command == 'decode':
-            out = json.dumps(decode(Path(args.input).read_bytes(), schema), ensure_ascii=False, indent=2).encode('utf-8')
-        elif args.command == 'encode':
-            out = encode(json.loads(Path(args.input).read_text(encoding='utf-8')), schema)
-        else:
-            out = patch(Path(args.input).read_bytes(), schema, args.assignments, args.preset, args.displayed)
-        write_new(args.output, out)
-    except (ValueError, OSError, KeyError, TypeError, ET.ParseError) as e:
-        parser.exit(2, f'Error: {e}\n')
 
-if __name__ == '__main__':
-    main()
+
+def load_device_profile(name):
+    import native_profile
+    if name != "ampero-mini":
+        raise ValueError("Unsupported device")
+    document = native_profile.load(PROFILES / name / "device-profile.json")
+    if document["format"] != native_profile.FIRMWARE_FORMAT:
+        raise ValueError("Wrong profile generation for this standalone package")
+    return native_profile.schema(document)

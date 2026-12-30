@@ -117,10 +117,16 @@ def _trusted_profile(schema):
     except (ValueError, OSError, KeyError, TypeError) as exc:
         raise PatchValidationError("Invalid ampero-mini device profile") from exc
     manifest = trusted.get("device_profile", {})
-    if (manifest.get("id") != PROFILE
-            or manifest.get("algorithm", {}).get("sha256") != PROFILE_ALGORITHM_SHA256
-            or manifest.get("description_en", {}).get("sha256") != PROFILE_DESCRIPTION_SHA256
-            or trusted.get("source_sha256") != PROFILE_ALGORITHM_SHA256):
+    if manifest.get("id") != PROFILE or trusted.get("source_sha256") != PROFILE_ALGORITHM_SHA256:
+        raise PatchValidationError("Invalid ampero-mini device profile")
+    if manifest.get("format") == "ampero-device-profile-v2":
+        import native_profile
+        # Native loading validates the entire envelope and pins the model projection.
+        if (manifest.get("provenance", {}).get("algorithm_sha256") != PROFILE_ALGORITHM_SHA256
+                or manifest.get("integrity", {}).get("models_sha256") != native_profile.TECHNICAL_SHA256):
+            raise PatchValidationError("Invalid ampero-mini device profile")
+    elif (manifest.get("algorithm", {}).get("sha256") != PROFILE_ALGORITHM_SHA256
+            or manifest.get("description_en", {}).get("sha256") != PROFILE_DESCRIPTION_SHA256):
         raise PatchValidationError("Invalid ampero-mini device profile")
     if schema is not None and schema != trusted:
         raise PatchValidationError("Invalid ampero-mini device profile")

@@ -1,36 +1,49 @@
-# Ampero AI Preset Generator
+# Ampero AI Preset Generator v1.0.0-beta.4 Standalone
 
-Make a preset for your **Hotone Ampero Mini (MP-50)** from a guitar sound you describe. Try a ready-to-play example or ask a compatible AI coding agent to design your tone.
+Download ? extract ? ask AI for a tone ? receive PRST.
 
-## Play your first preset
+For Hotone Ampero Mini MP-50. Python 3.10+ standard library required.
+No mandatory setup, Editor installation, XML resources, API credentials, network,
+compilation or external packages are required for local generation.
+Python and a language model are obtained separately.
 
-See [what’s in v1.0.0-beta.2](CHANGELOG.md). The public download includes the preset template and leaves out `device-profile.json`. Setup creates it locally or uses a verified copy you already have.
+Open the extracted folder in a Python-capable AI workspace or local coding assistant
+that can read files, run Python and return files. Ask it to follow AGENTS.md.
+A chat without execution can write a Tone Spec; save it and run generation locally.
+AI-assisted planning may require the host's account/network. Validated deterministic
+generation runs offline. AI never constructs PRST bytes.
 
-Install Python 3.10+. For first use, you also need Ampero Editor 1.6.0 or a verified `device-profile.json`. Extract the ZIP or clone the repository. Open a terminal in the folder containing `community.py`. Use `python3` if that’s your Python command.
+Copy this prompt:
+
+> Follow AGENTS.md. Make an Ampero Mini guitar preset inspired by The Offspring ? Self Esteem. I use a bridge humbucker. Keep palm mutes tight, power chords clear and ambience minimal. Save the editable Tone Spec, generate and validate the PRST, return the file and suggest guitar settings.
+
+The reference guides tonal character; no music transcription or audio is generated.
+
+Try an example:
 
 ```sh
-python community.py setup
-python community.py doctor
 python community.py generate --spec examples/clean.json --output generated/clean.prst
 python community.py validate generated/clean.prst
 ```
 
-If automatic setup fails, [choose your Editor folder or JSON profile](QUICK_START.md#manual-setup). Generation then runs offline without extra packages, a hosted service or an OpenAI API key.
+Replace clean with crunch or high-gain. Optional diagnostics:
+`python community.py doctor` and `python community.py capabilities`.
+Use python3 if needed. No setup step is required.
+Back up presets; import into a spare slot with your normal hardware transfer workflow
+(Editor may be used for transfer). Start at low volume.
 
-Back up your presets. Connect the Mini, open Ampero Editor and import **generated/clean.prst** into a spare slot. Check the destination before saving and start at low volume. For more drive, try the `crunch` or `high-gain` example.
+Since published beta.2: bundled verified firmware-native V2.2 JSON; offline runtime;
+31 reviewed official omitted-control defaults with explicit settings taking precedence;
+corrected routing, conditional timing, display domains, aliases and safe device names.
+Confirmed fields are initialized through the validated adapter and encoder.
+The approved template still supplies opaque bytes 72/479 and inactive tails.
+Keep both resources intact. Software validation does not certify hardware sound.
 
-## Ask for a song tone
-
-Open the project folder in an agent that can read files and run Python. Copy this prompt and adjust the pickup to match your guitar.
-
-> Follow AGENTS.md and make me an Ampero Mini rhythm preset inspired by The Offspring — Self Esteem. I’m using a bridge humbucker. Keep the palm mutes tight and the power chords clear, with very little ambience. Save the editable tone recipe, generate and validate the .prst file, then give me the file and suggest guitar settings.
-
-Your agent may need its own account or connection. After playing, try a specific change like “Keep the distortion but soften the top end.”
-
-## Community and support
-
-Only the Mini is supported. Software checks cover file structure and checksum. [Device limitations](DEVICE_SUPPORT.md) and [troubleshooting](TROUBLESHOOTING.md) explain what to check on your rig.
-
-The original developer no longer owns a Mini. The community maintains this project and welcomes [hardware feedback](HARDWARE_TESTING.md) and [contributions](CONTRIBUTING.md).
-
-This unofficial project is independent of Hotone. The [MIT license](LICENSE) covers original code and documentation. See [third-party notices](THIRD_PARTY_NOTICES.md) for the owner-supplied template and device data.
+Unofficial, independent and unsupported by Hotone. No endorsement is claimed.
+MIT covers independent code/documentation; manufacturer-derived materials are excluded.
+Copyright (c) 2026 Hotone Audio Co., Ltd. The technical JSON is a transformed projection
+of https://github.com/hotonelabs/AmperoMini revision
+`0bed647f6ffe73e432c6f9943b2d6a2b98285483`, subject to non-commercial restrictions.
+The owner-approved device-exported template has separate status.
+Read [notices](THIRD_PARTY_NOTICES.md), [licensing](LICENSING.md) and the
+[complete Hotone license](LICENSES/Hotone-AmperoMini-LICENSE.txt).
