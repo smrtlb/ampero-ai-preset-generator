@@ -1,6 +1,6 @@
 # Ampero AI Preset Generator v1.0.0-beta.4 Standalone
 
-Download ? extract ? ask AI for a tone ? receive PRST.
+Download → Extract → Ask AI for a tone → Receive your PRST.
 
 For Hotone Ampero Mini MP-50. Python 3.10+ standard library required.
 No mandatory setup, Editor installation, XML resources, API credentials, network,
@@ -15,7 +15,7 @@ generation runs offline. AI never constructs PRST bytes.
 
 Copy this prompt:
 
-> Follow AGENTS.md. Make an Ampero Mini guitar preset inspired by The Offspring ? Self Esteem. I use a bridge humbucker. Keep palm mutes tight, power chords clear and ambience minimal. Save the editable Tone Spec, generate and validate the PRST, return the file and suggest guitar settings.
+> Follow AGENTS.md. Make an Ampero Mini guitar preset inspired by The Offspring — Self Esteem. I use a bridge humbucker. Keep palm mutes tight, power chords clear and ambience minimal. Save the editable Tone Spec, generate and validate the PRST, return the file and suggest guitar settings.
 
 The reference guides tonal character; no music transcription or audio is generated.
 
